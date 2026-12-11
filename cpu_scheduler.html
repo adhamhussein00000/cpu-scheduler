@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CPU Scheduling Simulator</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#f5f6f8;--card:#fff;--text:#1b1f24;--muted:#5f6b7a;--line:#d8dde3;--accent:#2563eb;--accent-text:#fff;--good:#c6efce;--good-text:#0b3d1a;--bad:#fde2e2;--bad-text:#7a1212}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#14171b;--card:#1e2329;--text:#e8ebef;--muted:#9aa5b1;--line:#343b44;--accent:#5b8def;--accent-text:#0b1220;--good:#1f4d2b;--good-text:#d6f5de;--bad:#4d1f1f;--bad-text:#fbdcdc}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#14171b;--card:#1e2329;--text:#e8ebef;--muted:#9aa5b1;--line:#343b44;--accent:#5b8def;--accent-text:#0b1220;--good:#1f4d2b;--good-text:#d6f5de;--bad:#4d1f1f;--bad-text:#fbdcdc}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:4px 0 2px}
+.sub{color:var(--muted);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+h2{font-size:16px;margin:0 0 10px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:6px 8px;text-align:center;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600;font-size:13px}
+td input{width:100%;max-width:90px;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text);text-align:center;font:inherit}
+.wrap{overflow-x:auto}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+button,select,.q input{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+button{cursor:pointer}
+button.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent);font-weight:600}
+button.x{padding:2px 9px;color:var(--bad-text);background:var(--bad)}
+.q{display:flex;align-items:center;gap:6px}
+.q input{width:70px}
+#err{color:var(--bad-text);background:var(--bad);padding:8px 12px;border-radius:8px;margin-top:10px;display:none}
+.gantt{display:flex;padding:8px 14px 30px 8px;min-width:min-content}
+.seg{height:50px;position:relative;border:1px solid #333;display:flex;align-items:center;justify-content:center;color:#111;font-weight:600;flex:none;min-width:30px}
+.seg .t{position:absolute;bottom:-22px;left:-6px;font-size:12px;font-weight:400;color:var(--muted)}
+.seg .t.end{left:auto;right:-6px}
+.avg{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
+.pill{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 14px}
+.pill b{font-size:18px}
+td.best{background:var(--good);color:var(--good-text);font-weight:600}
+.hint{color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<h1>CPU Scheduling Simulator</h1>
+<p class="sub">FCFS, SJF, SRTF, Priority, Round Robin: Gantt chart, average waiting and turnaround time.</p>
+
+<section class="card">
+  <h2>1) Processes</h2>
+  <div class="wrap"><table id="inp"><thead><tr><th>Process</th><th>Arrival</th><th>Burst</th><th>Priority</th><th></th></tr></thead><tbody></tbody></table></div>
+  <div class="row"><button id="add">+ Add process</button><button id="sample">Load sample data</button></div>
+  <p class="hint">Smaller priority number = higher priority.</p>
+</section>
+
+<section class="card">
+  <h2>2) Algorithm</h2>
+  <div class="row" style="margin-top:0">
+    <select id="algo">
+      <option value="1">FCFS</option><option value="2">SJF (Non-Preemptive)</option><option value="3">SRTF (Preemptive SJF)</option>
+      <option value="4">Priority (Non-Preemptive)</option><option value="5">Priority (Preemptive)</option><option value="6">Round Robin</option>
+    </select>
+    <label class="q">Quantum (RR) <input id="quantum" type="number" min="1" value="2"></label>
+    <button class="primary" id="run">Run</button>
+    <button id="cmp">Compare all</button>
+    <button class="primary" id="rec">Recommend best</button>
+  </div>
+  <div id="err"></div>
+</section>
+
+<section class="card" id="out" style="display:none">
+  <h2 id="title">3) Gantt chart</h2>
+  <div class="wrap"><div class="gantt" id="gantt"></div></div>
+  <div class="wrap"><table id="res"><thead><tr><th>Process</th><th>Arrival</th><th>Burst</th><th>Priority</th><th>Completion</th><th>Turnaround</th><th>Waiting</th></tr></thead><tbody></tbody></table></div>
+  <div class="avg"><div class="pill">Average Waiting: <b id="aw"></b></div><div class="pill">Average Turnaround: <b id="at"></b></div></div>
+</section>
+
+<section class="card" id="recCard" style="display:none">
+  <h2>Recommended algorithm</h2>
+  <p id="recText" style="margin:0"></p>
+</section>
+
+<section class="card" id="cmpCard" style="display:none">
+  <h2>Comparison of all algorithms (best in green)</h2>
+  <div class="wrap"><table id="cmpT"><thead><tr><th>Algorithm</th><th>Avg Waiting</th><th>Avg Turnaround</th></tr></thead><tbody></tbody></table></div>
+</section>
+</main>
+
+<script>
+// ---------- algorithms ----------
+function addSeg(g,pid,s,e){
+  if(s>=e)return;
+  const l=g[g.length-1];
+  if(l&&l.pid===pid&&l.end===s)l.end=e; else g.push({pid,start:s,end:e});
+}
+function pick(p,time,key,skip){
+  let best=-1;
+  for(let i=0;i<p.length;i++){
+    if(skip(p[i])||p[i].arrival>time)continue;
+    if(best<0||key(p[i])<key(p[best])||(key(p[i])===key(p[best])&&p[i].arrival<p[best].arrival))best=i;
+  }
+  return best;
+}
+function fcfs(p){
+  const g=[],o=p.map((_,i)=>i).sort((a,b)=>p[a].arrival-p[b].arrival||a-b);
+  let t=0;
+  for(const i of o){
+    if(t<p[i].arrival){addSeg(g,-1,t,p[i].arrival);t=p[i].arrival;}
+    addSeg(g,p[i].pid,t,t+p[i].burst);t+=p[i].burst;p[i].completion=t;
+  }
+  return g;
+}
+function nonPre(p,byPr){
+  const g=[],n=p.length;let t=0,done=0;
+  const key=x=>byPr?x.priority:x.burst;
+  while(done<n){
+    const b=pick(p,t,key,x=>x.done);
+    if(b<0){const nx=Math.min(...p.filter(x=>!x.done).map(x=>x.arrival));addSeg(g,-1,t,nx);t=nx;continue;}
+    addSeg(g,p[b].pid,t,t+p[b].burst);t+=p[b].burst;p[b].completion=t;p[b].done=true;done++;
+  }
+  return g;
+}
+function pre(p,byPr){
+  const g=[],n=p.length;let t=0,done=0;
+  p.forEach(x=>x.remaining=x.burst);
+  const key=x=>byPr?x.priority:x.remaining;
+  while(done<n){
+    const b=pick(p,t,key,x=>x.remaining===0);
+    if(b<0){addSeg(g,-1,t,t+1);t++;continue;}
+    addSeg(g,p[b].pid,t,t+1);t++;p[b].remaining--;
+    if(p[b].remaining===0){p[b].completion=t;done++;}
+  }
+  return g;
+}
+function rr(p,q){
+  const g=[],n=p.length;let t=0,nx=0,done=0;
+  p.forEach(x=>x.remaining=x.burst);
+  const o=p.map((_,i)=>i).sort((a,b)=>p[a].arrival-p[b].arrival||a-b);
+  const queue=[];
+  while(done<n){
+    while(nx<n&&p[o[nx]].arrival<=t)queue.push(o[nx++]);
+    if(!queue.length){const a=p[o[nx]].arrival;addSeg(g,-1,t,a);t=a;continue;}
+    const i=queue.shift(),run=Math.min(q,p[i].remaining);
+    addSeg(g,p[i].pid,t,t+run);t+=run;p[i].remaining-=run;
+    while(nx<n&&p[o[nx]].arrival<=t)queue.push(o[nx++]);
+    if(p[i].remaining>0)queue.push(i); else{p[i].completion=t;done++;}
+  }
+  return g;
+}
+function runAlgo(orig,c,q){
+  const p=orig.map(x=>({...x,done:false}));
+  let name,g;
+  if(c===1){name="FCFS";g=fcfs(p);}
+  else if(c===2){name="SJF (Non-Preemptive)";g=nonPre(p,false);}
+  else if(c===3){name="SRTF (Preemptive SJF)";g=pre(p,false);}
+  else if(c===4){name="Priority (Non-Preemptive)";g=nonPre(p,true);}
+  else if(c===5){name="Priority (Preemptive)";g=pre(p,true);}
+  else{name="Round Robin (q="+q+")";g=rr(p,q);}
+  let sw=0,st=0;
+  p.forEach(x=>{x.turnaround=x.completion-x.arrival;x.waiting=x.turnaround-x.burst;sw+=x.waiting;st+=x.turnaround;});
+  return{name,gantt:g,procs:p,aw:sw/p.length,at:st/p.length};
+}
+
+// ---------- UI ----------
+const $=id=>document.getElementById(id);
+const tb=$("inp").querySelector("tbody");
+function renumber(){[...tb.rows].forEach((r,i)=>r.cells[0].textContent="P"+(i+1));}
+function addRow(a=0,b=1,p=1){
+  const tr=tb.insertRow();
+  tr.insertCell();
+  for(const v of [a,b,p]){tr.insertCell().innerHTML='<input type="number" min="0" step="1" value="'+v+'">';}
+  const c=tr.insertCell();c.innerHTML='<button class="x" title="Remove">×</button>';
+  c.firstChild.onclick=()=>{tr.remove();renumber();};
+  renumber();
+}
+function sample(){tb.innerHTML="";[[0,8,3],[1,4,1],[2,9,4],[3,5,2],[4,2,5]].forEach(r=>addRow(...r));}
+function err(m){const e=$("err");e.textContent=m;e.style.display=m?"block":"none";}
+function read(){
+  err("");
+  const out=[];
+  if(!tb.rows.length){err("Add at least one process.");return null;}
+  for(let i=0;i<tb.rows.length;i++){
+    const v=[...tb.rows[i].querySelectorAll("input")].map(x=>x.value.trim());
+    if(v.some(x=>!/^\d+$/.test(x))){err("P"+(i+1)+": all values must be whole numbers (0 or more).");return null;}
+    const [a,b,p]=v.map(Number);
+    if(b<1){err("P"+(i+1)+": burst must be at least 1.");return null;}
+    out.push({pid:i+1,arrival:a,burst:b,priority:p,remaining:0,completion:0});
+  }
+  return out;
+}
+function quantumVal(){
+  const q=parseInt($("quantum").value,10);
+  if(!(q>=1)){err("Quantum must be a whole number of at least 1.");return null;}
+  return q;
+}
+function color(pid){return pid===-1?"#d2d2d2":"hsl("+((pid*47)%360)+",70%,75%)";}
+function show(r){
+  $("out").style.display="block";
+  $("title").textContent="3) Gantt chart: "+r.name;
+  const g=$("gantt");g.innerHTML="";
+  r.gantt.forEach((s,i)=>{
+    const d=document.createElement("div");
+    d.className="seg";
+    d.style.width=Math.max(30,(s.end-s.start)*32)+"px";
+    d.style.background=color(s.pid);
+    d.textContent=s.pid===-1?"Idle":"P"+s.pid;
+    const t=document.createElement("span");t.className="t";t.textContent=s.start;d.appendChild(t);
+    if(i===r.gantt.length-1){const e=document.createElement("span");e.className="t end";e.textContent=s.end;d.appendChild(e);}
+    g.appendChild(d);
+  });
+  const rb=$("res").querySelector("tbody");rb.innerHTML="";
+  r.procs.forEach(p=>{
+    const tr=rb.insertRow();
+    [ "P"+p.pid,p.arrival,p.burst,p.priority,p.completion,p.turnaround,p.waiting ].forEach(v=>tr.insertCell().textContent=v);
+  });
+  $("aw").textContent=r.aw.toFixed(2);
+  $("at").textContent=r.at.toFixed(2);
+}
+$("add").onclick=()=>addRow();
+$("sample").onclick=sample;
+$("run").onclick=()=>{
+  const p=read();if(!p)return;
+  const c=parseInt($("algo").value,10);
+  let q=2;
+  if(c===6){q=quantumVal();if(q===null)return;}
+  $("recCard").style.display="none";
+  show(runAlgo(p,c,q));
+};
+function fillCmp(rs){
+  const bw=Math.min(...rs.map(r=>r.aw)),bt=Math.min(...rs.map(r=>r.at));
+  const b=$("cmpT").querySelector("tbody");b.innerHTML="";
+  rs.forEach(r=>{
+    const tr=b.insertRow();
+    tr.insertCell().textContent=r.name;
+    const w=tr.insertCell(),t=tr.insertCell();
+    w.textContent=r.aw.toFixed(2);t.textContent=r.at.toFixed(2);
+    if(r.aw<=bw+1e-9)w.className="best";
+    if(r.at<=bt+1e-9)t.className="best";
+  });
+  $("cmpCard").style.display="block";
+}
+function runAll(){
+  const p=read();if(!p)return null;
+  const q=quantumVal();if(q===null)return null;
+  return [1,2,3,4,5,6].map(c=>runAlgo(p,c,q));
+}
+$("cmp").onclick=()=>{
+  const rs=runAll();if(!rs)return;
+  $("recCard").style.display="none";
+  fillCmp(rs);
+  $("cmpCard").scrollIntoView({behavior:"smooth"});
+};
+// best = lowest avg waiting; tie -> lower avg turnaround; still tied -> simpler (listed first)
+$("rec").onclick=()=>{
+  const rs=runAll();if(!rs)return;
+  const E=1e-9;let bi=0;
+  rs.forEach((r,i)=>{const c=rs[bi];if(r.aw<c.aw-E||(Math.abs(r.aw-c.aw)<=E&&r.at<c.at-E))bi=i;});
+  const best=rs[bi],f=rs[0];
+  const ties=rs.filter((r,i)=>i!==bi&&Math.abs(r.aw-best.aw)<=E&&Math.abs(r.at-best.at)<=E).map(r=>r.name);
+  let t="<b>"+best.name+"</b> gives the lowest average waiting time ("+best.aw.toFixed(2)+
+        ") and average turnaround time ("+best.at.toFixed(2)+") for this set of processes.";
+  if(bi===0)t+=" FCFS is already optimal here, so nothing fancier is needed.";
+  else if(f.aw>E)t+=" That is "+((f.aw-best.aw)/f.aw*100).toFixed(1)+"% less waiting than FCFS.";
+  if(ties.length)t+=" Same result with: "+ties.join(", ")+" (the simpler one was picked).";
+  t+=" Note: the Priority algorithms follow the priority numbers you entered, so they are not designed to minimise waiting time.";
+  $("recText").innerHTML=t;
+  $("recCard").style.display="block";
+  show(best);fillCmp(rs);
+  $("recCard").scrollIntoView({behavior:"smooth"});
+};
+sample();
+</script>
+</body>
+</html>
